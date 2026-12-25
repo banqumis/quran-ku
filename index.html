@@ -211,8 +211,33 @@ function tlw_tampil(){
   h+=`<div class="rekap">${esc(tlw_rekap())}</div><p class="r"><button onclick="navigator.clipboard.writeText(tlw_rekap()).then(()=>this.textContent='✓ Tersalin')">Salin Rekap</button><a class="b p" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tlw_rekap())}">Bagikan ke WhatsApp</a></p>`;
   TS.clear();v.innerHTML=h;
 }
-const TLW_F=[['PUTARAN','Putaran ke'],['TAHUN','Tahun ke'],['NAMA_KELOMPOK','Nama kelompok'],['TARGET_KHATAM_MASEHI','Target khatam Masehi'],['TARGET_KHATAM_HIJRIYAH','Target khatam Hijriah']];
-const tlw_setting=()=>TLW_F.map(([k,l])=>`<div>${l}<input id="f_${k}" maxlength="60" value="${esc(T.config[k]||'')}"></div>`).join('')+`<button class="p" onclick="TP='';tlw_aksi('config',{config:Object.fromEntries(TLW_F.map(f=>[f[0],$('#f_'+f[0]).value]))})">Simpan</button>`;
+const TLW_F=[['PUTARAN','Putaran ke'],['TAHUN','Tahun ke'],['NAMA_KELOMPOK','Nama kelompok']];
+const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const BLH=['Muharram','Safar','Rabiul Awal','Rabiul Akhir','Jumadil Awal','Jumadil Akhir','Rajab',"Sya'ban",'Ramadhan','Syawal',"Dzulqa'dah",'Dzulhijjah'];
+const tlw_masehi=v=>{const[y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d,12)};
+const tlw_teksM=d=>d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const tlw_opsi=(list,pilih,judul)=>`<option value="">${judul}</option>`+list.map(([val,l])=>`<option value="${val}" ${val==pilih?'selected':''}>${l}</option>`).join('');
+function tlw_setting(){
+  const c=T.config,m=(c.TARGET_KHATAM_MASEHI||'').match(/(\d{1,2}) (\S+) (\d{4})/),iso=m&&BLN.includes(m[2])?`${m[3]}-${String(BLN.indexOf(m[2])+1).padStart(2,'0')}-${m[1].padStart(2,'0')}`:'';
+  const t=c.TARGET_KHATAM_HIJRIYAH||'',hb=BLH.findIndex(x=>t.includes(x)),hy=(t.match(/(\d{4}) H/)||[])[1],hd=(t.match(/^(\d{1,2}) /)||[])[1];
+  const urut=n=>Array.from({length:n},(_,i)=>[i+1,i+1]);
+  return TLW_F.map(([k,l])=>`<div>${l}<input id="f_${k}" maxlength="60" value="${esc(c[k]||'')}"></div>`).join('')+
+  `<p>Target khatam Masehi<br><input type="date" id="km" style="width:100%" value="${iso}" onchange="tlw_hijri(this.value)"><br><small id="kmt">${iso?tlw_teksM(tlw_masehi(iso)):esc(c.TARGET_KHATAM_MASEHI||'')}</small></p>
+  <p>Target khatam Hijriah (tanggal, bulan, tahun)<br><span class="r" style="justify-content:flex-start"><select id="hd">${tlw_opsi(urut(30),hd,'Tanggal')}</select><select id="hm">${tlw_opsi(BLH.map((x,i)=>[i+1,x]),hb+1,'Bulan')}</select><select id="hy">${tlw_opsi(Array.from({length:15},(_,i)=>[1447+i,(1447+i)+' H']),hy,'Tahun')}</select></span></p>
+  <button class="p" onclick="tlw_simpan()">Simpan</button>`;
+}
+// Hijriah terisi otomatis (Umm al-Qura), tetap bisa diubah
+function tlw_hijri(val){
+  if(!val)return;const d=tlw_masehi(val);$('#kmt').textContent=tlw_teksM(d);
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric'}).formatToParts(d).map(x=>[x.type,x.value]));
+  $('#hd').value=+p.day;$('#hm').value=+p.month;$('#hy').value=parseInt(p.year);
+}
+function tlw_simpan(){
+  const config=Object.fromEntries(TLW_F.map(f=>[f[0],$('#f_'+f[0]).value])),km=$('#km').value,d=$('#hd').value,m=$('#hm').value,y=$('#hy').value;
+  if(km)config.TARGET_KHATAM_MASEHI=tlw_teksM(tlw_masehi(km));
+  if(d||m||y){if(!(d&&m&&y))return alert('Lengkapi tanggal, bulan, dan tahun Hijriah');config.TARGET_KHATAM_HIJRIYAH=`${d} ${BLH[m-1]} ${y} H`}
+  TP='';tlw_aksi('config',{config});
+}
 const tlw_users=()=>T.users.map(u=>`<div style="border-top:1px solid var(--line);padding:8px 0"><b>${esc(u.panggilan)}</b> — ${esc(u.nama)}<br><small>${esc(u.gmail)} • ${u.role} • ${u.status}</small><br><button onclick="const n=prompt('Nama panggilan',this.dataset.n);n&&tlw_aksi('user',{id:'${u.id}',panggilan:n})" data-n="${esc(u.panggilan)}">Ubah</button> <button onclick="tlw_aksi('user',{id:'${u.id}',status:'${u.status==='AKTIF'?'NONAKTIF':'AKTIF'}'})">${u.status==='AKTIF'?'Nonaktifkan':'Aktifkan'}</button> <button onclick="confirm('Ubah peran?')&&tlw_aksi('user',{id:'${u.id}',role:'${u.role==='ADMIN'?'PESERTA':'ADMIN'}'})">${u.role==='ADMIN'?'Cabut admin':'Jadikan admin'}</button></div>`).join('');
 async function render(){
   const [p,n,a]=(location.hash.slice(1)||'surah').split('-');
