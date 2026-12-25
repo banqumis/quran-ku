@@ -15,7 +15,7 @@ button,.b,input,select{font:inherit;color:var(--tx);background:var(--card);borde
 .n{background:var(--gold);color:#fff;border-radius:9px;min-width:34px;text-align:center}
 .hl .lat,.ht .trj{display:none}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-nav a{padding:6px 18px;border-radius:10px}nav a.on{background:var(--g);color:var(--on)}
+nav a{padding:6px 7px;font-size:13px;border-radius:10px}nav a.on{background:var(--g);color:var(--on)}
 audio{position:fixed;bottom:64px;left:0;width:100%}
 .kal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px}.merah{color:#C62828;font-weight:700}.dark .merah{color:#FF8A80}.kini{outline:2px solid var(--g);border-radius:8px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
 @media(min-width:900px){body.adm{padding-left:200px}.adm nav{flex-direction:column;justify-content:flex-start;gap:8px;top:0;right:auto;width:200px}}
@@ -44,7 +44,7 @@ async function quran(n){
 }
 function tema(){document.body.classList.toggle('dark',!!O.dark);document.body.classList.toggle('hl',!!O.hl);document.body.classList.toggle('ht',!!O.ht);document.documentElement.style.setProperty('--ar',O.ar+'px');put('opt',O)}
 function setO(k,x){O[k]=x;tema()}
-function keluar(){S=adm=null;GM=undefined;localStorage.removeItem('sesi');au.pause();au.hidden=true;location.hash='';render()}
+function keluar(){S=adm=null;GM=undefined;HL=null;HQ='';localStorage.removeItem('sesi');au.pause();au.hidden=true;location.hash='';render()}
 
 function masuk(){
   v.innerHTML='<div class="c" style="text-align:center;margin-top:15vh"><h2>Quran Ku</h2><p>Baca, pahami, dan jaga hafalan Al-Quran.</p><div id="gb" style="display:flex;justify-content:center"></div></div>';
@@ -148,15 +148,46 @@ async function unduh(j){
   const d=j==='surah'?rank().filter(cocok):fUser().map(({id,...u})=>u),w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(d),j);XLSX.writeFile(w,'quran-ku-'+j+'.xlsx');
 }
 
+// Hadits dan tagihan (GGapi lewat backend)
+let HQ='',HL=null;
+// Bentuk respons hadits tidak dirinci di dokumentasi, jadi dibaca secara luwes
+const daftarDari=o=>Array.isArray(o)?o:o&&typeof o==='object'?Object.values(o).map(daftarDari).find(x=>x&&x.length&&typeof x[0]==='object')||null:null;
+const rinci=(o,p='')=>o&&typeof o==='object'?Object.entries(o).map(([k,x])=>rinci(x,Array.isArray(o)?p:k)).join(''):o===null||o===''||o===undefined?'':`<p style="margin:6px 0"><small>${esc(p.replace(/_/g,' '))}</small><br><span ${/[\u0600-\u06FF]/.test(o)?'class="ar" style="display:block"':''}>${esc(String(o).replace(/<[^>]*>/g,''))}</span></p>`;
+function hadits(){
+  v.innerHTML=`<h2>Cari Hadits</h2><input type="search" id="hq" maxlength="50" placeholder="Kata dalam hadits, mis. niat" value="${esc(HQ)}" onkeydown="if(event.key==='Enter')cariHadits()"><button class="p" onclick="cariHadits()">Cari</button><div id="hh" style="margin-top:12px"></div>`;
+  if(HL)hasilHadits();
+}
+async function cariHadits(){
+  HQ=$('#hq').value.trim();const x=$('#hh');x.textContent='Mencari…';
+  try{const r=await api('hadis',{q:HQ});HL=daftarDari(r)||[];hasilHadits()}catch(e){x.textContent=e.message}
+}
+function hasilHadits(){
+  const x=$('#hh');if(!x)return;
+  x.innerHTML=HL.map(h=>{const id=String(h.id??'').replace(/\W/g,'');return`<div class="c">${rinci(h)}${id?`<button onclick="buka('${id}',this)">Lihat lengkap</button>`:''}</div>`}).join('')||'<div class="c">Tidak ditemukan</div>';
+}
+async function buka(id,b){b.disabled=true;b.textContent='Memuat…';try{const r=await api('hadisDetail',{id});b.parentNode.innerHTML=rinci(r.data||r)}catch(e){alert(e.message);b.disabled=false;b.textContent='Lihat lengkap'}}
+async function tagihan(){
+  v.innerHTML='<p>Memuat layanan…</p>';
+  let L=get('layanan');if(!L){L=await api('layanan');put('layanan',L)}
+  if(location.hash!=='#tagihan')return;
+  v.innerHTML=`<h2>Cek Tagihan</h2><div class="c">Layanan<select id="ls2" style="width:100%">${L.map(l=>`<option value="${esc(l[0])}">${esc(l[1])}</option>`).join('')}</select><br>Nomor meter / ID pelanggan<input id="no" inputmode="numeric" maxlength="30"><button class="p" onclick="cekTagihan(this)">Cek</button></div><div id="ht2"></div><small>Hanya pengecekan, bukan pembayaran. Jumlah pengecekan dibatasi per hari.</small>`;
+}
+async function cekTagihan(b){
+  const x=$('#ht2');b.disabled=true;x.textContent='Memeriksa…';
+  try{const r=await api('tagihan',{service:$('#ls2').value,nomor:$('#no').value.replace(/\D/g,'')});
+    x.innerHTML=`<div class="c">${r.found?`<b>${esc(r.customer_name||'')}</b>${rinci(r.data)}`:esc(r.message||'Tidak ditemukan')}</div>`}
+  catch(e){x.textContent=e.message}
+  b.disabled=false;
+}
 async function render(){
   const [p,n,a]=(location.hash.slice(1)||'surah').split('-');
   $('#nav').hidden=!S;document.body.classList.toggle('adm',!!(S&&S.user.admin&&p==='admin'));
   if(!S)return masuk();
-  $('#nav').innerHTML=['surah','penanda','akun'].concat(S.user.admin?['admin']:[]).map(x=>`<a href="#${x}" class="${x===p||x==='surah'&&p==='baca'?'on':''}">${x[0].toUpperCase()+x.slice(1)}</a>`).join('');
+  $('#nav').innerHTML=['surah','penanda','hadits','tagihan','akun'].concat(S.user.admin?['admin']:[]).map(x=>`<a href="#${x}" class="${x===p||x==='surah'&&p==='baca'?'on':''}">${x[0].toUpperCase()+x.slice(1)}</a>`).join('');
   try{
     if(!list)list=await quran();
     if(p==='baca')return await baca(+n,+a);
-    if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='admin'&&S.user.admin)await admin();
+    if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='hadits')hadits();else if(p==='tagihan')await tagihan();else if(p==='admin'&&S.user.admin)await admin();
     else{const m=S.penanda.bacaan;v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}<div id="info"></div>${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('');info()}
     scrollTo(0,0);
   }catch(e){v.innerHTML=`<div class="c">${esc(e.message)}<br><button onclick="render()">Coba lagi</button></div>`}
