@@ -55,6 +55,9 @@ function daftar(email){v.innerHTML=`<h2>Lengkapi Pendaftaran</h2><div class="c">
 async function kirim(b){b.disabled=true;try{mulai(await api('register',{credential:cred,nama:$('#nm').value}))}catch(e){alert(e.message);b.disabled=false}}
 function mulai(d){S=d;put('sesi',S);location.hash='#surah';render()}
 
+// Tanggal Hijriah (kalender Umm al-Qura) dan Masehi, mengikuti jam perangkat
+function tanggal(){const d=new Date(),f=o=>{const p=new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura',o).formatToParts(d);return p.find(x=>x.type===Object.keys(o)[0]).value};
+  return`<div class="c"><b class="g">${f({day:'numeric'})} ${f({month:'long'})} ${f({year:'numeric'})} H</b><br><small>${d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} M</small></div>`}
 function cari(q){
   q=q.toLowerCase();
   $('#ls').innerHTML=list.filter(s=>(s.nomor+' '+s.namaLatin+' '+s.arti).toLowerCase().includes(q)).map(s=>`<a class="c r" href="#baca-${s.nomor}"><span class="n">${s.nomor}</span><span style="flex:1"><b>${s.namaLatin}</b><br><small>${s.arti} • ${s.jumlahAyat} ayat • ${s.tempatTurun}</small></span><span class="ar" style="font-size:22px">${s.nama}</span></a>`).join('');
@@ -117,7 +120,7 @@ async function render(){
     if(!list)list=await quran();
     if(p==='baca')return await baca(+n,+a);
     if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='admin'&&S.user.admin)await admin();
-    else{const m=S.penanda.bacaan;v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('')}
+    else{const m=S.penanda.bacaan;v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('')}
     scrollTo(0,0);
   }catch(e){v.innerHTML=`<div class="c">${esc(e.message)}<br><button onclick="render()">Coba lagi</button></div>`}
 }
