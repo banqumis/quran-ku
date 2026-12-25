@@ -15,9 +15,9 @@ button,.b,input,select{font:inherit;color:var(--tx);background:var(--card);borde
 .n{background:var(--gold);color:#fff;border-radius:9px;min-width:34px;text-align:center}
 .hl .lat,.ht .trj{display:none}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-nav a{padding:6px 7px;font-size:13px;border-radius:10px}nav a.on{background:var(--g);color:var(--on)}
+nav{overflow-x:auto;gap:2px}nav a{padding:6px 4px;font-size:12px;border-radius:10px}nav a.on{background:var(--g);color:var(--on)}
 audio{position:fixed;bottom:64px;left:0;width:100%}
-.kal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px}.merah{color:#C62828;font-weight:700}.dark .merah{color:#FF8A80}.kini{outline:2px solid var(--g);border-radius:8px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.kal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px}.merah{color:#C62828;font-weight:700}.dark .merah{color:#FF8A80}.kini{outline:2px solid var(--g);border-radius:8px}.tj{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.tj button{padding:8px 0}.tj .isi{background:var(--gold);color:#fff}.tj .ok{background:var(--g);color:var(--on)}.tj .pilih{outline:3px solid var(--g)}.rekap{background:#101A16;color:#EDE8D8;white-space:pre-wrap;direction:rtl;text-align:right;border-radius:14px;padding:14px;font-size:14px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
 @media(min-width:900px){body.adm{padding-left:200px}.adm nav{flex-direction:column;justify-content:flex-start;gap:8px;top:0;right:auto;width:200px}}
 </style></head><body><main id="v"></main><nav id="nav" hidden></nav><audio id="au" controls hidden></audio>
 <script src="config.js"></script>
@@ -44,7 +44,7 @@ async function quran(n){
 }
 function tema(){document.body.classList.toggle('dark',!!O.dark);document.body.classList.toggle('hl',!!O.hl);document.body.classList.toggle('ht',!!O.ht);document.documentElement.style.setProperty('--ar',O.ar+'px');put('opt',O)}
 function setO(k,x){O[k]=x;tema()}
-function keluar(){S=adm=null;GM=undefined;HL=null;HQ='';localStorage.removeItem('sesi');au.pause();au.hidden=true;location.hash='';render()}
+function keluar(){S=adm=null;GM=undefined;HL=null;HQ='';T=null;TS.clear();TP='';localStorage.removeItem('sesi');au.pause();au.hidden=true;location.hash='';render()}
 
 function masuk(){
   v.innerHTML='<div class="c" style="text-align:center;margin-top:15vh"><h2>Quran Ku</h2><p>Baca, pahami, dan jaga hafalan Al-Quran.</p><div id="gb" style="display:flex;justify-content:center"></div></div>';
@@ -179,15 +179,50 @@ async function cekTagihan(b){
   catch(e){x.textContent=e.message}
   b.disabled=false;
 }
+// ===== Tilawah =====
+let T=null,TP='';const TS=new Set();
+async function tilawah(){
+  if(T)tlw_tampil();else v.innerHTML='<p>Memuat Tilawah…</p>';
+  T=await api('tlw',{op:'data'});if(location.hash==='#tilawah')tlw_tampil();
+}
+async function tlw_aksi(op,d={}){
+  if(tlw_aksi.sibuk)return;tlw_aksi.sibuk=true;
+  try{T=await api('tlw',{op,...d});TS.clear();if(location.hash==='#tilawah')tlw_tampil()}catch(e){alert(e.message)}
+  tlw_aksi.sibuk=false;
+}
+const tlw_emoji=s=>String(s).replace(/\d/g,x=>x+'\uFE0F\u20E3');
+function tlw_rekap(){
+  const c=T.config;
+  return['بِسْـــــــــــــــــــــمِ اللّهِ الرَّحْمَنِ الرَّحِيْمِ',`Tilawah putaran ke ${tlw_emoji(c.PUTARAN)} Tahun ke ${c.TAHUN}`,c.NAMA_KELOMPOK,`Khatam : ${c.TARGET_KHATAM_MASEHI||'-'}`,c.TARGET_KHATAM_HIJRIYAH,null,'.........bismillah mulai',null,
+  ...T.juz.map((u,i)=>`${u.length&&u.every(x=>x.done)?'🌹':'  '} ${u.map(x=>x.n).join(', ')} ${tlw_emoji(String(i+1).padStart(2,'0'))} 🕌 🌷`),
+  null,'sudah dibaca 🌹','...semangat dan istiqomah ber tilawah barokalloh',null,c.LAST_UPDATE_TEXT].filter(x=>x!=='').map(x=>x?'\u200F'+x:'').join('\n');
+}
+function tlw_pilih(n,b){TS.has(n)?TS.delete(n):TS.add(n);b.classList.toggle('pilih');$('#ta').textContent='Ambil '+TS.size+' juz';$('#ta').disabled=!TS.size}
+function tlw_tampil(){
+  const c=T.config,me=T.me,jalan=c.STATUS_PUTARAN==='BERJALAN',beres=T.juz.filter(u=>u.length&&u.every(x=>x.done)).length,pc=Math.round(beres/30*100);
+  let h=`<h2 style="margin-bottom:0">Tilawah</h2><p style="margin-top:0">${esc(c.NAMA_KELOMPOK)}<br><small>Putaran ${esc(c.PUTARAN)} • Tahun ke ${esc(c.TAHUN)}</small></p>`;
+  if(me&&me.admin)h+=`<div class="c" style="border-color:var(--gold)"><b>Panel Admin</b><div class="r"><button onclick="TP=TP==='set'?'':'set';tlw_tampil()">Setting Putaran</button><button onclick="TP=TP==='user'?'':'user';tlw_tampil()">Kelola Pengguna</button>${jalan?`<button ${beres<30?'disabled style="opacity:.4"':''} onclick="confirm('Akhiri putaran ini?')&&tlw_aksi('akhiri')">Akhiri Putaran</button>`:`<button class="p" onclick="const n=prompt('Mulai putaran ke berapa?',${(+c.PUTARAN||0)+1});n&&tlw_aksi('mulai',{putaran:n.trim()})">Mulai Putaran</button>`}</div>${TP==='set'?tlw_setting():''}${TP==='user'?tlw_users():''}</div>`;
+  h+=`<div class="c"><div class="r"><span>Progres Khatam</span><b>${pc}% (${beres}/30)</b><small>${esc(c.STATUS_PUTARAN)}</small></div><div style="background:var(--line);border-radius:6px"><div style="height:10px;border-radius:6px;background:var(--g);width:${pc}%"></div></div></div>`;
+  if(!me)h+=`<div class="c"><b>Ikut Tilawah</b><br>Nama<input id="tn" maxlength="60" value="${esc(S.user.nama)}" oninput="$('#tp').value=this.value.trim().split(' ')[0]">Nama panggilan<input id="tp" maxlength="20" value="${esc(S.user.nama.split(' ')[0])}"><button class="p" onclick="tlw_aksi('daftar',{nama:$('#tn').value,panggilan:$('#tp').value})">Daftar</button></div>`;
+  const bisa=me&&me.aktif&&jalan;
+  h+=`<div class="c"><div class="tj">${T.juz.map((u,i)=>{const punya=me&&u.some(x=>x.id===me.id);return`<button class="${u.length?u.every(x=>x.done)?'ok':'isi':''}" title="${esc(u.map(x=>x.n).join(', '))}" ${bisa&&!punya?'':'disabled'} onclick="tlw_pilih(${i+1},this)">${i+1}</button>`}).join('')}</div><small>Putih: kosong • Emas: diambil • Hijau: selesai</small>${bisa?`<br><button class="p" id="ta" disabled onclick="tlw_aksi('ambil',{juz:[...TS]})">Ambil 0 juz</button>`:''}</div>`;
+  const milik=me?T.juz.map((u,i)=>[i+1,u.find(x=>x.id===me.id)]).filter(x=>x[1]):[];
+  if(milik.length)h+=`<div class="c"><b>Juz saya</b>${milik.map(([n,x])=>`<div class="r" style="margin-top:8px"><span>Juz ${n}</span>${x.done?'<span>🌹 Selesai</span>':bisa?`<span><button onclick="tlw_aksi('lepas',{juz:${n}})">Lepas</button> <button class="p" onclick="confirm('Tandai juz ${n} selesai?')&&tlw_aksi('selesai',{juz:${n}})">Selesai</button></span>`:''}</div>`).join('')}</div>`;
+  h+=`<div class="rekap">${esc(tlw_rekap())}</div><p class="r"><button onclick="navigator.clipboard.writeText(tlw_rekap()).then(()=>this.textContent='✓ Tersalin')">Salin Rekap</button><a class="b p" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tlw_rekap())}">Bagikan ke WhatsApp</a></p>`;
+  TS.clear();v.innerHTML=h;
+}
+const TLW_F=[['PUTARAN','Putaran ke'],['TAHUN','Tahun ke'],['NAMA_KELOMPOK','Nama kelompok'],['TARGET_KHATAM_MASEHI','Target khatam Masehi'],['TARGET_KHATAM_HIJRIYAH','Target khatam Hijriah']];
+const tlw_setting=()=>TLW_F.map(([k,l])=>`<div>${l}<input id="f_${k}" maxlength="60" value="${esc(T.config[k]||'')}"></div>`).join('')+`<button class="p" onclick="TP='';tlw_aksi('config',{config:Object.fromEntries(TLW_F.map(f=>[f[0],$('#f_'+f[0]).value]))})">Simpan</button>`;
+const tlw_users=()=>T.users.map(u=>`<div style="border-top:1px solid var(--line);padding:8px 0"><b>${esc(u.panggilan)}</b> — ${esc(u.nama)}<br><small>${esc(u.gmail)} • ${u.role} • ${u.status}</small><br><button onclick="const n=prompt('Nama panggilan',this.dataset.n);n&&tlw_aksi('user',{id:'${u.id}',panggilan:n})" data-n="${esc(u.panggilan)}">Ubah</button> <button onclick="tlw_aksi('user',{id:'${u.id}',status:'${u.status==='AKTIF'?'NONAKTIF':'AKTIF'}'})">${u.status==='AKTIF'?'Nonaktifkan':'Aktifkan'}</button> <button onclick="confirm('Ubah peran?')&&tlw_aksi('user',{id:'${u.id}',role:'${u.role==='ADMIN'?'PESERTA':'ADMIN'}'})">${u.role==='ADMIN'?'Cabut admin':'Jadikan admin'}</button></div>`).join('');
 async function render(){
   const [p,n,a]=(location.hash.slice(1)||'surah').split('-');
   $('#nav').hidden=!S;document.body.classList.toggle('adm',!!(S&&S.user.admin&&p==='admin'));
   if(!S)return masuk();
-  $('#nav').innerHTML=['surah','penanda','hadits','tagihan','akun'].concat(S.user.admin?['admin']:[]).map(x=>`<a href="#${x}" class="${x===p||x==='surah'&&p==='baca'?'on':''}">${x[0].toUpperCase()+x.slice(1)}</a>`).join('');
+  $('#nav').innerHTML=['surah','penanda','tilawah','hadits','tagihan','akun'].concat(S.user.admin?['admin']:[]).map(x=>`<a href="#${x}" class="${x===p||x==='surah'&&p==='baca'?'on':''}">${x[0].toUpperCase()+x.slice(1)}</a>`).join('');
   try{
     if(!list)list=await quran();
     if(p==='baca')return await baca(+n,+a);
-    if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='hadits')hadits();else if(p==='tagihan')await tagihan();else if(p==='admin'&&S.user.admin)await admin();
+    if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='tilawah')await tilawah();else if(p==='hadits')hadits();else if(p==='tagihan')await tagihan();else if(p==='admin'&&S.user.admin)await admin();
     else{const m=S.penanda.bacaan;v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}<div id="info"></div>${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('');info()}
     scrollTo(0,0);
   }catch(e){v.innerHTML=`<div class="c">${esc(e.message)}<br><button onclick="render()">Coba lagi</button></div>`}
