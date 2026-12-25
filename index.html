@@ -53,7 +53,7 @@ function masuk(){
 }
 function daftar(email){v.innerHTML=`<h2>Lengkapi Pendaftaran</h2><div class="c">Email Google<input value="${esc(email)}" disabled>Nama lengkap<input id="nm" maxlength="60" placeholder="3–60 karakter"><button class="p" onclick="kirim(this)">Daftar</button></div>`}
 async function kirim(b){b.disabled=true;try{mulai(await api('register',{credential:cred,nama:$('#nm').value}))}catch(e){alert(e.message);b.disabled=false}}
-function mulai(d){S=d;put('sesi',S);location.hash='#surah';render()}
+function mulai(d){S=d;put('sesi',S);location.hash='#info';render()}
 
 // Tanggal Hijriah (kalender Umm al-Qura) dan Masehi, mengikuti jam perangkat
 function tanggal(){const d=new Date(),f=o=>{const p=new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura',o).formatToParts(d);return p.find(x=>x.type===Object.keys(o)[0]).value};
@@ -71,6 +71,13 @@ async function info(){
     if(!c||c.k!==kunci||Date.now()-c.w>18e5){I=await api('info',{tanggal:t,kab:O.kab});if(!I.galat)put('info',{k:kunci,d:I,w:Date.now()});tampil()}
   }catch(e){const x=$('#info');if(x&&!I)x.innerHTML=`<div class="c">${esc(e.message)}</div>`}
 }
+function jam(s,n){
+  if(s[n])return s[n];
+  if(n!=='dhuha')return'-';
+  if(s.duha)return s.duha;
+  const[j,m]=String(s.terbit||'').split(':').map(Number);if(isNaN(m))return'-';
+  const t=j*60+m+28;return'±'+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+}
 function tampil(){
   const x=$('#info');if(!x)return;
   const now=new Date(),y=now.getFullYear(),L=I.libur||[],hari=ymd(now),s=I.sholat,g=I.gempa,K=get('kota',[]);
@@ -79,7 +86,7 @@ function tampil(){
   for(let i=1;i<=jml;i++){const d=ymd(new Date(y,bln,i)),h=L.find(l=>l.d===d&&!l.cb);sel+=`<span class="${h?'merah':''} ${d===hari?'kini':''}" title="${h?esc(h.n):''}">${i}</span>`}
   const libur=L.filter(l=>l.d.startsWith(ymd(awal).slice(0,7))).map(l=>`<div class="${l.cb?'':'merah'}">${+l.d.slice(8)} — ${esc(l.n)}${l.cb?' (cuti bersama)':''}</div>`).join('');
   x.innerHTML=(I.galat?`<div class="c">${esc(I.galat)}</div>`:'')+
-  `<div class="c"><b>Jadwal Sholat Hari Ini</b><select style="width:100%" onchange="setO('kab',this.value);I=null;info()">${K.map(k=>`<option value="${esc(k[0])}" ${k[0]===O.kab?'selected':''}>${esc(k[1])}</option>`).join('')}</select>${s?`<div class="kal" style="grid-template-columns:repeat(4,1fr)">${['imsyak','shubuh','terbit','dhuha','dzuhur','ashr','maghrib','isya'].map(n=>`<div><small>${n}</small><br><b>${esc(s[n])}</b></div>`).join('')}</div>`:''}</div>
+  `<div class="c"><b>Jadwal Sholat Hari Ini</b><select style="width:100%" onchange="setO('kab',this.value);I=null;info()">${K.map(k=>`<option value="${esc(k[0])}" ${k[0]===O.kab?'selected':''}>${esc(k[1])}</option>`).join('')}</select>${s?`<div class="kal" style="grid-template-columns:repeat(4,1fr)">${['imsyak','shubuh','terbit','dhuha','dzuhur','ashr','maghrib','isya'].map(n=>`<div><small>${n}</small><br><b>${esc(jam(s,n))}</b></div>`).join('')}</div>`:''}</div>
   <div class="c"><div class="r"><button onclick="bln=Math.max(0,bln-1);tampil()">‹</button><b>${awal.toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</b><button onclick="bln=Math.min(11,bln+1);tampil()">›</button></div><div class="kal">${sel}</div>${libur}</div>`+
   (g?`<div class="c"><b>Gempa terbaru: M${esc(g.magnitude)}</b><br>${esc(g.region)}<br><small>${esc(g.datetime)} • ${esc(g.depth_km)} km • ${esc(g.potential||'')} • BMKG</small></div>`:'');
 }
@@ -186,10 +193,11 @@ function hasilHadits(){
 }
 async function buka(id,b){b.disabled=true;b.textContent='Memuat…';try{const r=await api('hadisDetail',{id});b.parentNode.innerHTML=rinci(r.data||r)}catch(e){alert(e.message);b.disabled=false;b.textContent='Lihat lengkap'}}
 async function tagihan(){
-  v.innerHTML='<p>Memuat layanan…</p>';
+  const x=$('#tg');x.innerHTML='<p>Memuat layanan…</p>';try{
   let L=get('layanan');if(!L){L=await api('layanan');put('layanan',L)}
-  if(location.hash!=='#tagihan')return;
-  v.innerHTML=`<h2>Cek Tagihan</h2><div class="c">Layanan<select id="ls2" style="width:100%">${L.map(l=>`<option value="${esc(l[0])}">${esc(l[1])}</option>`).join('')}</select><br>Nomor meter / ID pelanggan<input id="no" inputmode="numeric" maxlength="30"><button class="p" onclick="cekTagihan(this)">Cek</button></div><div id="ht2"></div><small>Hanya pengecekan, bukan pembayaran. Jumlah pengecekan dibatasi per hari.</small>`;
+  if(!x.isConnected)return;
+  x.innerHTML=`<h2>Cek Tagihan</h2><div class="c">Layanan<select id="ls2" style="width:100%">${L.map(l=>`<option value="${esc(l[0])}">${esc(l[1])}</option>`).join('')}</select><br>Nomor meter / ID pelanggan<input id="no" inputmode="numeric" maxlength="30"><button class="p" onclick="cekTagihan(this)">Cek</button></div><div id="ht2"></div><small>Hanya pengecekan, bukan pembayaran. Jumlah pengecekan dibatasi per hari.</small>`;
+}catch(e){x.innerHTML=`<div class="c">Cek tagihan: ${esc(e.message)}</div>`}
 }
 async function cekTagihan(b){
   const x=$('#ht2');b.disabled=true;x.textContent='Memeriksa…';
@@ -259,15 +267,15 @@ function tlw_simpan(){
 }
 const tlw_users=()=>T.users.map(u=>`<div style="border-top:1px solid var(--line);padding:8px 0"><b>${esc(u.panggilan)}</b> — ${esc(u.nama)}<br><small>${esc(u.gmail)} • ${u.role} • ${u.status}</small><br><button onclick="const n=prompt('Nama panggilan',this.dataset.n);n&&tlw_aksi('user',{id:'${u.id}',panggilan:n})" data-n="${esc(u.panggilan)}">Ubah</button> <button onclick="tlw_aksi('user',{id:'${u.id}',status:'${u.status==='AKTIF'?'NONAKTIF':'AKTIF'}'})">${u.status==='AKTIF'?'Nonaktifkan':'Aktifkan'}</button> <button onclick="confirm('Ubah peran?')&&tlw_aksi('user',{id:'${u.id}',role:'${u.role==='ADMIN'?'PESERTA':'ADMIN'}'})">${u.role==='ADMIN'?'Cabut admin':'Jadikan admin'}</button></div>`).join('');
 async function render(){
-  const [p,n,a]=(location.hash.slice(1)||'surah').split('-');
+  const [p,n,a]=(location.hash.slice(1)||'info').split('-');
   $('#nav').hidden=!S;document.body.classList.toggle('adm',!!(S&&S.user.admin&&p==='admin'));
   if(!S)return masuk();
-  $('#nav').innerHTML=['surah','penanda','tilawah','hadits','tagihan','akun'].concat(S.user.admin?['admin']:[]).map(x=>`<a href="#${x}" class="${x===p||x==='surah'&&p==='baca'?'on':''}">${x[0].toUpperCase()+x.slice(1)}</a>`).join('');
+  $('#nav').innerHTML=[['info','Info'],['surah','Al Quran'],['penanda','Penanda'],['hadits','Hadits'],['tilawah','Tilawah'],['akun','Akun']].concat(S.user.admin?[['admin','Admin']]:[]).map(([x,l])=>`<a href="#${x}" class="${x===p||x==='surah'&&p==='baca'?'on':''}">${l}</a>`).join('');
   try{
     if(!list)list=await quran();
     if(p==='baca')return await baca(+n,+a);
-    if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='tilawah')await tilawah();else if(p==='hadits')hadits();else if(p==='tagihan')await tagihan();else if(p==='admin'&&S.user.admin)await admin();
-    else{const m=S.penanda.bacaan;v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}<div id="info"></div>${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('');info()}
+    if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='tilawah')await tilawah();else if(p==='hadits')hadits();else if(p==='info'){v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}<div id="info"></div><div id="tg"></div>`;info();tagihan()}else if(p==='admin'&&S.user.admin)await admin();
+    else{const m=S.penanda.bacaan;v.innerHTML=`<h2>Al Quran</h2>${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('')}
     scrollTo(0,0);
   }catch(e){v.innerHTML=`<div class="c">${esc(e.message)}<br><button onclick="render()">Coba lagi</button></div>`}
 }
