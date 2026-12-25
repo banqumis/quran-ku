@@ -44,7 +44,7 @@ async function quran(n){
 }
 function tema(){document.body.classList.toggle('dark',!!O.dark);document.body.classList.toggle('hl',!!O.hl);document.body.classList.toggle('ht',!!O.ht);document.documentElement.style.setProperty('--ar',O.ar+'px');put('opt',O)}
 function setO(k,x){O[k]=x;tema()}
-function keluar(){S=adm=null;localStorage.removeItem('sesi');au.pause();au.hidden=true;location.hash='';render()}
+function keluar(){S=adm=null;GM=undefined;localStorage.removeItem('sesi');au.pause();au.hidden=true;location.hash='';render()}
 
 function masuk(){
   v.innerHTML='<div class="c" style="text-align:center;margin-top:15vh"><h2>Quran Ku</h2><p>Baca, pahami, dan jaga hafalan Al-Quran.</p><div id="gb" style="display:flex;justify-content:center"></div></div>';
@@ -119,11 +119,22 @@ async function admin(){
   if(!adm){v.innerHTML='<p>Memuat data admin…</p>';adm=await api('admin');if(location.hash!=='#admin')return}
   const U=adm.users, t=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
   v.innerHTML=`<div class="r"><h2>Dashboard Admin</h2><button onclick="adm=null;render()">↻</button></div><div class="r">${[['Total',U.length],['Aktif',U.filter(u=>u.status==='Aktif').length],['Baru 30 hari',U.filter(u=>u.daftar>=t).length]].map(x=>`<div class="c" style="flex:1"><small>${x[0]}</small><h2>${x[1]}</h2></div>`).join('')}</div>
+<div class="c r">Email gempa dikirim mulai<select id="gm" disabled onchange="aturGempa(+this.value)"><option>Memuat…</option></select></div>
 <div class="c">Pertumbuhan pengguna${garis(U)}</div>
 <div class="c"><div class="r"><select onchange="F.hari=+this.value;admin()">${[[7,'7 hari'],[30,'30 hari'],[0,'Semua waktu']].map(x=>`<option value="${x[0]}" ${x[0]===F.hari?'selected':''}>${x[1]}</option>`).join('')}</select><select onchange="F.jenis=this.value;admin()">${['','bacaan','hafalan'].map(x=>`<option value="${x}" ${x===F.jenis?'selected':''}>${x||'Semua jenis'}</option>`).join('')}</select></div>
 <p>10 surah paling sering ditandai</p>${rank().slice(0,10).map((x,i,r)=>`<div>${x.surah} (${x.jumlah})<div class="p" style="height:8px;width:${x.jumlah/r[0].jumlah*100}%"></div></div>`).join('')||'Belum ada data'}</div>
 <input type="search" placeholder="Cari pengguna atau surah" value="${esc(F.cari)}" oninput="F.cari=this.value;tabel()"><select onchange="F.status=this.value;tabel()">${['','Aktif','Nonaktif'].map(x=>`<option value="${x}" ${x===F.status?'selected':''}>${x||'Semua status'}</option>`).join('')}</select><div id="tb"></div>`;
-  tabel();
+  tabel();aturGempa();
+}
+let GM;
+async function aturGempa(nilai){
+  try{
+    if(nilai!==undefined||GM===undefined){const s=$('#gm');if(s)s.disabled=true;GM=await api('gempaMin',nilai===undefined?{}:{nilai})}
+  }catch(e){alert(e.message)}
+  const s=$('#gm');if(!s||GM===undefined)return;
+  const P=[[0,'Semua gempa'],[3,'M 3 ke atas'],[4,'M 4 ke atas'],[5,'M 5 ke atas'],[6,'M 6 ke atas'],[7,'M 7 ke atas'],[99,'Matikan email gempa']];
+  if(!P.some(x=>x[0]===GM))P.push([GM,'M '+GM+' ke atas']);
+  s.innerHTML=P.map(x=>`<option value="${x[0]}" ${x[0]===GM?'selected':''}>${x[1]}</option>`).join('');s.disabled=false;
 }
 function garis(U){const d=U.map(u=>u.daftar).sort(),n=d.length;if(!n)return'';const a=Date.parse(d[0]),r=Date.now()-a||1;
   return`<svg viewBox="0 0 100 42" width="100%"><polyline fill="none" stroke="var(--g)" points="${d.map((x,i)=>(Date.parse(x)-a)/r*100+','+(41-(i+1)/n*40)).join(' ')} 100,1"/></svg><small>${d[0]} – hari ini</small>`}
