@@ -17,7 +17,7 @@ button,.b,input,select{font:inherit;color:var(--tx);background:var(--card);borde
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 nav a{padding:6px 18px;border-radius:10px}nav a.on{background:var(--g);color:var(--on)}
 audio{position:fixed;bottom:64px;left:0;width:100%}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.kal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px}.merah{color:#C62828;font-weight:700}.dark .merah{color:#FF8A80}.kini{outline:2px solid var(--g);border-radius:8px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
 @media(min-width:900px){body.adm{padding-left:200px}.adm nav{flex-direction:column;justify-content:flex-start;gap:8px;top:0;right:auto;width:200px}}
 </style></head><body><main id="v"></main><nav id="nav" hidden></nav><audio id="au" controls hidden></audio>
 <script src="config.js"></script>
@@ -58,6 +58,32 @@ function mulai(d){S=d;put('sesi',S);location.hash='#surah';render()}
 // Tanggal Hijriah (kalender Umm al-Qura) dan Masehi, mengikuti jam perangkat
 function tanggal(){const d=new Date(),f=o=>{const p=new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura',o).formatToParts(d);return p.find(x=>x.type===Object.keys(o)[0]).value};
   return`<div class="c"><b class="g">${f({day:'numeric'})} ${f({month:'long'})} ${f({year:'numeric'})} H</b><br><small>${d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} M</small></div>`}
+// Libur, jadwal sholat, gempa (lewat backend agar API key tidak bocor)
+let I, bln=new Date().getMonth();
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+async function info(){
+  const t=ymd(new Date());
+  try{
+    let K=get('kota');if(!K){K=await api('kota');put('kota',K)}
+    if(!O.kab)setO('kab',(K.find(k=>/JAKARTA PUSAT/i.test(k[1]))||K[0])[0]);
+    const kunci=t+O.kab, c=get('info');
+    if(c&&c.k===kunci){I=c.d;tampil()}
+    if(!c||c.k!==kunci||Date.now()-c.w>18e5){I=await api('info',{tanggal:t,kab:O.kab});if(!I.galat)put('info',{k:kunci,d:I,w:Date.now()});tampil()}
+  }catch(e){const x=$('#info');if(x&&!I)x.innerHTML=`<div class="c">${esc(e.message)}</div>`}
+}
+function tampil(){
+  const x=$('#info');if(!x)return;
+  const now=new Date(),y=now.getFullYear(),L=I.libur||[],hari=ymd(now),s=I.sholat,g=I.gempa,K=get('kota',[]);
+  const awal=new Date(y,bln,1),jml=new Date(y,bln+1,0).getDate();
+  let sel=['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(h=>`<small>${h}</small>`).join('')+'<i></i>'.repeat(awal.getDay());
+  for(let i=1;i<=jml;i++){const d=ymd(new Date(y,bln,i)),h=L.find(l=>l.d===d&&!l.cb);sel+=`<span class="${h?'merah':''} ${d===hari?'kini':''}" title="${h?esc(h.n):''}">${i}</span>`}
+  const libur=L.filter(l=>l.d.startsWith(ymd(awal).slice(0,7))).map(l=>`<div class="${l.cb?'':'merah'}">${+l.d.slice(8)} — ${esc(l.n)}${l.cb?' (cuti bersama)':''}</div>`).join('');
+  x.innerHTML=(I.galat?`<div class="c">${esc(I.galat)}</div>`:'')+
+  `<div class="c"><b>Jadwal Sholat Hari Ini</b><select style="width:100%" onchange="setO('kab',this.value);I=null;info()">${K.map(k=>`<option value="${esc(k[0])}" ${k[0]===O.kab?'selected':''}>${esc(k[1])}</option>`).join('')}</select>${s?`<div class="kal" style="grid-template-columns:repeat(4,1fr)">${['imsyak','shubuh','terbit','dhuha','dzuhur','ashr','maghrib','isya'].map(n=>`<div><small>${n}</small><br><b>${esc(s[n])}</b></div>`).join('')}</div>`:''}</div>
+  <div class="c"><div class="r"><button onclick="bln=Math.max(0,bln-1);tampil()">‹</button><b>${awal.toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</b><button onclick="bln=Math.min(11,bln+1);tampil()">›</button></div><div class="kal">${sel}</div>${libur}</div>`+
+  (g?`<div class="c"><b>Gempa terbaru: M${esc(g.magnitude)}</b><br>${esc(g.region)}<br><small>${esc(g.datetime)} • ${esc(g.depth_km)} km • ${esc(g.potential||'')} • BMKG</small></div>`:'');
+}
+async function email(ubah){const b=$('#em');try{const on=await api('notif',ubah?{aktif:b.dataset.on!=='1'}:{});b.dataset.on=on?'1':'0';b.textContent=on?'Aktif':'Mati'}catch(e){b.textContent='Gagal'}}
 function cari(q){
   q=q.toLowerCase();
   $('#ls').innerHTML=list.filter(s=>(s.nomor+' '+s.namaLatin+' '+s.arti).toLowerCase().includes(q)).map(s=>`<a class="c r" href="#baca-${s.nomor}"><span class="n">${s.nomor}</span><span style="flex:1"><b>${s.namaLatin}</b><br><small>${s.arti} • ${s.jumlahAyat} ayat • ${s.tempatTurun}</small></span><span class="ar" style="font-size:22px">${s.nama}</span></a>`).join('');
@@ -87,7 +113,7 @@ async function kuras(){
 }
 addEventListener('online',kuras);
 
-function akun(){v.innerHTML=`<h2>Akun</h2><div class="c"><b>${esc(S.user.nama)}</b><br>${esc(S.user.email)}</div><div class="c r">Mode gelap<button onclick="setO('dark',!O.dark)">Ganti</button></div><div class="c">Teks, terjemahan, dan audio: equran.id (terjemahan Kemenag RI). Untuk menghapus akun, hubungi admin.</div><button onclick="keluar()">Keluar</button>`}
+function akun(){v.innerHTML=`<h2>Akun</h2><div class="c"><b>${esc(S.user.nama)}</b><br>${esc(S.user.email)}</div><div class="c r">Mode gelap<button onclick="setO('dark',!O.dark)">Ganti</button></div><div class="c">Teks, terjemahan, dan audio: equran.id (terjemahan Kemenag RI). Untuk menghapus akun, hubungi admin.</div><div class="c r">Email libur dan gempa<button id="em" onclick="email(true)">…</button></div><button onclick="keluar()">Keluar</button>`;email()}
 
 async function admin(){
   if(!adm){v.innerHTML='<p>Memuat data admin…</p>';adm=await api('admin');if(location.hash!=='#admin')return}
@@ -120,7 +146,7 @@ async function render(){
     if(!list)list=await quran();
     if(p==='baca')return await baca(+n,+a);
     if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='admin'&&S.user.admin)await admin();
-    else{const m=S.penanda.bacaan;v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('')}
+    else{const m=S.penanda.bacaan;v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}<div id="info"></div>${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('');info()}
     scrollTo(0,0);
   }catch(e){v.innerHTML=`<div class="c">${esc(e.message)}<br><button onclick="render()">Coba lagi</button></div>`}
 }
