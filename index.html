@@ -153,8 +153,27 @@ let HQ='',HL=null;
 // Bentuk respons hadits tidak dirinci di dokumentasi, jadi dibaca secara luwes
 const daftarDari=o=>Array.isArray(o)?o:o&&typeof o==='object'?Object.values(o).map(daftarDari).find(x=>x&&x.length&&typeof x[0]==='object')||null:null;
 const rinci=(o,p='')=>o&&typeof o==='object'?Object.entries(o).map(([k,x])=>rinci(x,Array.isArray(o)?p:k)).join(''):o===null||o===''||o===undefined?'':`<p style="margin:6px 0"><small>${esc(p.replace(/_/g,' '))}</small><br><span ${/[\u0600-\u06FF]/.test(o)?'class="ar" style="display:block"':''}>${esc(String(o).replace(/<[^>]*>/g,''))}</span></p>`;
+// Doa & dzikir: langsung dari equran.id (tanpa API key), disimpan di perangkat
+let TAB='hadits',DL=get('doa'),DQ='',DG='';
+const tabHadits=()=>`<p>${[['hadits','Hadits'],['doa','Doa']].map(x=>`<button class="${TAB===x[0]?'p':''}" onclick="TAB='${x[0]}';hadits()">${x[1]}</button>`).join(' ')}</p>`;
+async function doa(){
+  if(!DL){
+    v.innerHTML=tabHadits()+'<p>Memuat doa…</p>';
+    try{const r=await fetch('https://equran.id/api/doa');if(!r.ok)throw 0;const d=(await r.json()).data;if(!Array.isArray(d))throw 0;DL=d;put('doa',d)}
+    catch(e){v.innerHTML=tabHadits()+'<div class="c">Doa tidak dapat dimuat.<br><button onclick="doa()">Coba lagi</button></div>';return}
+    if(location.hash!=='#hadits'||TAB!=='doa')return;
+  }
+  const G=[...new Set(DL.map(x=>x.grup).filter(Boolean))];
+  v.innerHTML=`${tabHadits()}<h2>Doa & Dzikir</h2><input type="search" placeholder="Cari doa, mis. tidur" value="${esc(DQ)}" oninput="DQ=this.value;saringDoa()"><select style="width:100%;margin-bottom:12px" onchange="DG=this.value;saringDoa()"><option value="">Semua kategori</option>${G.map(g=>`<option ${g===DG?'selected':''}>${esc(g)}</option>`).join('')}</select><div id="ld"></div><small>Sumber: equran.id</small>`;
+  saringDoa();
+}
+function saringDoa(){
+  const q=DQ.toLowerCase(),L=DL.filter(x=>(!DG||x.grup===DG)&&[x.nama,x.idn,x.grup,...(x.tag||[])].join(' ').toLowerCase().includes(q));
+  $('#ld').innerHTML=L.map(x=>`<details class="c"><summary><b>${esc(x.nama)}</b></summary><div class="ar">${esc(x.ar||'')}</div><div class="g">${esc(x.tr||'')}</div><p>${esc(x.idn||'')}</p>${x.tentang?`<small style="white-space:pre-line">${esc(x.tentang)}</small>`:''}</details>`).join('')||'<div class="c">Tidak ditemukan</div>';
+}
 function hadits(){
-  v.innerHTML=`<h2>Cari Hadits</h2><input type="search" id="hq" maxlength="50" placeholder="Kata dalam hadits, mis. niat" value="${esc(HQ)}" onkeydown="if(event.key==='Enter')cariHadits()"><button class="p" onclick="cariHadits()">Cari</button><div id="hh" style="margin-top:12px"></div>`;
+  if(TAB==='doa')return doa();
+  v.innerHTML=`${tabHadits()}<h2>Cari Hadits</h2><input type="search" id="hq" maxlength="50" placeholder="Kata dalam hadits, mis. niat" value="${esc(HQ)}" onkeydown="if(event.key==='Enter')cariHadits()"><button class="p" onclick="cariHadits()">Cari</button><div id="hh" style="margin-top:12px"></div>`;
   if(HL)hasilHadits();
 }
 async function cariHadits(){
