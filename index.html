@@ -180,8 +180,9 @@ function saringDoa(){
 }
 function hadits(){
   if(TAB==='doa')return doa();
-  v.innerHTML=`${tabHadits()}<h2>Cari Hadits</h2><input type="search" id="hq" maxlength="50" placeholder="Kata dalam hadits, mis. niat" value="${esc(HQ)}" onkeydown="if(event.key==='Enter')cariHadits()"><button class="p" onclick="cariHadits()">Cari</button><div id="hh" style="margin-top:12px"></div>`;
+  v.innerHTML=`${tabHadits()}<div id="hr"></div><h2>Cari Hadits</h2><input type="search" id="hq" maxlength="50" placeholder="Kata dalam hadits, mis. niat" value="${esc(HQ)}" onkeydown="if(event.key==='Enter')cariHadits()"><button class="p" onclick="cariHadits()">Cari</button><div id="hh" style="margin-top:12px"></div>`;
   if(HL)hasilHadits();
+  haditsHarian();
 }
 async function cariHadits(){
   HQ=$('#hq').value.trim();const x=$('#hh');x.textContent='Mencari…';
@@ -292,7 +293,7 @@ async function render(){
   try{
     if(!list)list=await quran();
     if(p==='baca')return await baca(+n,+a);
-    if(p==='tafsir')await halTafsir(+n||1,+a||1);else if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='tilawah')await tilawah();else if(p==='hadits')hadits();else if(p==='info'){v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}<div id="hr"></div><div id="info"></div><div id="tg"></div>`;haditsHarian();info();tagihan()}else if(p==='admin'&&S.user.admin)await admin();
+    if(p==='tafsir')await halTafsir(+n||1,+a||1);else if(p==='penanda')penanda();else if(p==='akun')akun();else if(p==='tilawah')await tilawah();else if(p==='hadits')hadits();else if(p==='info'){v.innerHTML=`<small>Assalamu'alaikum</small><h2>${esc(S.user.nama)}</h2>${tanggal()}<div id="info"></div><div id="tg"></div>`;info();tagihan()}else if(p==='admin'&&S.user.admin)await admin();
     else{const m=S.penanda.bacaan;v.innerHTML=`<h2>Al Quran</h2>${m?`<a class="c p" href="#baca-${m.s}-${m.a}">Lanjutkan bacaan<br><b>${nama(m.s)} • Ayat ${m.a} →</b></a>`:''}<input type="search" placeholder="Cari nomor, nama surah, atau arti" oninput="cari(this.value)"><div id="ls"></div>`;cari('')}
     scrollTo(0,0);
   }catch(e){v.innerHTML=`<div class="c">${esc(e.message)}<br><button onclick="render()">Coba lagi</button></div>`}
