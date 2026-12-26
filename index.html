@@ -67,9 +67,29 @@ async function info(){
     let K=get('kota');if(!K){K=await api('kota');put('kota',K)}
     if(!O.kab)setO('kab',(K.find(k=>/JAKARTA PUSAT/i.test(k[1]))||K[0])[0]);
     const kunci=t+O.kab, c=get('info');
+    if(O.gps!==false&&!gpsSudah)ikutiLokasi(K);
     if(c&&c.k===kunci){I=c.d;tampil()}
-    if(!c||c.k!==kunci||Date.now()-c.w>18e5){I=await api('info',{tanggal:t,kab:O.kab});if(!I.galat)put('info',{k:kunci,d:I,w:Date.now()});tampil()}
+    if(!c||c.k!==kunci||Date.now()-c.w>18e5){const r=await api('info',{tanggal:t,kab:O.kab});if(kunci!==t+O.kab)return;I=r;if(!I.galat)put('info',{k:kunci,d:I,w:Date.now()});tampil()}
   }catch(e){const x=$('#info');if(x&&!I)x.innerHTML=`<div class="c">${esc(e.message)}</div>`}
+}
+// Lokasi perangkat → kab/kota dengan titik tengah terdekat (koordinat tidak dikirim ke server)
+let gpsSudah=false,gpsPesan='';
+function ikutiLokasi(K){
+  gpsSudah=true;
+  const lapor=m=>{gpsPesan=m;if(I)tampil()};
+  if(!navigator.geolocation)return lapor('Perangkat tidak mendukung lokasi, pilih manual');
+  navigator.geolocation.getCurrentPosition(async p=>{
+    try{
+      let T2=get('titik');if(!T2){T2=await api('titik');put('titik',T2)}
+      if(O.gps===false)return;
+      const ada=new Set(K.map(k=>k[0])),{latitude:la,longitude:lo}=p.coords,c=Math.cos(la*Math.PI/180);
+      let id,jarak=Infinity;
+      T2.split(';').forEach(x=>{const[i,a,b]=x.split(','),d=(a-la)**2+((b-lo)*c)**2;if(ada.has(i)&&d<jarak){jarak=d;id=i}});
+      if(!id||jarak>4)return lapor('Lokasi di luar jangkauan, pilih manual');
+      gpsPesan='Mengikuti lokasi perangkat';
+      if(id!==O.kab){setO('kab',id);I=null;info()}else if(I)tampil();
+    }catch(e){lapor('Lokasi gagal diproses: '+e.message)}
+  },()=>lapor('Izin lokasi ditolak atau GPS mati, pilih manual'),{timeout:15000,maximumAge:6e5});
 }
 function jam(s,n){
   if(s[n])return s[n];
@@ -86,7 +106,7 @@ function tampil(){
   for(let i=1;i<=jml;i++){const d=ymd(new Date(y,bln,i)),h=L.find(l=>l.d===d&&!l.cb);sel+=`<span class="${h?'merah':''} ${d===hari?'kini':''}" title="${h?esc(h.n):''}">${i}</span>`}
   const libur=L.filter(l=>l.d.startsWith(ymd(awal).slice(0,7))).map(l=>`<div class="${l.cb?'':'merah'}">${+l.d.slice(8)} — ${esc(l.n)}${l.cb?' (cuti bersama)':''}</div>`).join('');
   x.innerHTML=(I.galat?`<div class="c">${esc(I.galat)}</div>`:'')+
-  `<div class="c"><b>Jadwal Sholat Hari Ini</b><select style="width:100%" onchange="setO('kab',this.value);I=null;info()">${K.map(k=>`<option value="${esc(k[0])}" ${k[0]===O.kab?'selected':''}>${esc(k[1])}</option>`).join('')}</select>${s?`<div class="kal" style="grid-template-columns:repeat(4,1fr)">${['imsyak','shubuh','terbit','dhuha','dzuhur','ashr','maghrib','isya'].map(n=>`<div><small>${n}</small><br><b>${esc(jam(s,n))}</b></div>`).join('')}</div>`:''}</div>
+  `<div class="c"><b>Jadwal Sholat Hari Ini</b><select style="width:100%" onchange="setO('gps',false);setO('kab',this.value);gpsPesan='';I=null;info()">${K.map(k=>`<option value="${esc(k[0])}" ${k[0]===O.kab?'selected':''}>${esc(k[1])}</option>`).join('')}</select><div class="r" style="margin:8px 0"><small>${esc(gpsPesan||(O.gps===false?'Lokasi dipilih manual':'Mengikuti lokasi perangkat'))}</small><button onclick="setO('gps',true);gpsSudah=false;gpsPesan='Mencari lokasi…';tampil();info()">📍 Lokasi saya</button></div>${s?`<div class="kal" style="grid-template-columns:repeat(4,1fr)">${['imsyak','shubuh','terbit','dhuha','dzuhur','ashr','maghrib','isya'].map(n=>`<div><small>${n}</small><br><b>${esc(jam(s,n))}</b></div>`).join('')}</div>`:''}</div>
   <div class="c"><div class="r"><button onclick="bln=Math.max(0,bln-1);tampil()">‹</button><b>${awal.toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</b><button onclick="bln=Math.min(11,bln+1);tampil()">›</button></div><div class="kal">${sel}</div>${libur}</div>`+
   (g?`<div class="c"><b>Gempa terbaru: M${esc(g.magnitude)}</b><br>${esc(g.region)}<br><small>${esc(g.datetime)} • ${esc(g.depth_km)} km • ${esc(g.potential||'')} • BMKG</small></div>`:'');
 }
