@@ -1,5 +1,5 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Quran Ku</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Petunjukku</title>
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -47,7 +47,7 @@ function setO(k,x){O[k]=x;tema()}
 function keluar(){S=adm=null;GM=undefined;HL=null;HQ='';T=null;TS.clear();TP='';localStorage.removeItem('sesi');au.pause();au.hidden=true;location.hash='';render()}
 
 function masuk(){
-  v.innerHTML='<div class="c" style="text-align:center;margin-top:15vh"><h2>Quran Ku</h2><p>Baca, pahami, dan jaga hafalan Al-Quran.</p><div id="gb" style="display:flex;justify-content:center"></div></div>';
+  v.innerHTML='<div class="c" style="text-align:center;margin-top:15vh"><h2>Petunjukku</h2><p>Al-Quran &amp; Sahabat Ibadah Harian</p><div id="gb" style="display:flex;justify-content:center"></div></div>';
   fetch(API_URL).then(r=>r.json()).then(k=>{if(!k.clientId)throw 0;(function g(){if(!window.google)return setTimeout(g,100);google.accounts.id.initialize({client_id:k.clientId,callback:async x=>{cred=x.credential;v.innerHTML='<p>Memeriksa akun…</p>';
     try{const d=await api('login',{credential:cred});d.baru?daftar(d.email):mulai(d)}catch(e){alert(e.message);render()}}});google.accounts.id.renderButton($('#gb'),{text:'signin_with'})})()}).catch(()=>{$('#gb').textContent='Konfigurasi belum lengkap'});
 }
@@ -152,7 +152,7 @@ function tabel(){$('#tb').innerHTML=`<div class="c scroll"><div class="r"><b>Pen
 async function ubah(id){const u=adm.users.find(x=>x.id===id),lama=u.status,baru=lama==='Aktif'?'Nonaktif':'Aktif';if(!confirm(baru+'kan akun '+u.nama+'?'))return;u.status=baru;tabel();try{await api('status',{id,status:baru})}catch(e){u.status=lama;tabel();alert(e.message)}}
 async function unduh(j){
   if(!window.XLSX)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
-  const d=j==='surah'?rank().filter(cocok):fUser().map(({id,...u})=>u),w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(d),j);XLSX.writeFile(w,'quran-ku-'+j+'.xlsx');
+  const d=j==='surah'?rank().filter(cocok):fUser().map(({id,...u})=>u),w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(d),j);XLSX.writeFile(w,'petunjukku-'+j+'.xlsx');
 }
 
 // Hadits dan tagihan (GGapi lewat backend)
